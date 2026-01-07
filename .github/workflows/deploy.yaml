@@ -1,0 +1,34 @@
+name: Deploy Backend to EC2
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Deploy to EC2 via SSH
+        uses: appleboy/ssh-action@v0.1.8
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -e
+            echo "Connecting to EC2..."
+
+            cd /home/${{ secrets.USER }}/whatsapp-ai
+            echo "Pulling latest code from GitHub..."
+            git reset --hard
+            git pull origin main
+            npm install
+            echo "Restarting FastAPI app with PM2..."
+            pm2 restart Whatsapp-AI
+            pm2 save
+            echo "Deployment complete."

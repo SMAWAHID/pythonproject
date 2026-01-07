@@ -1,0 +1,1834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp Voicebot Interface</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #e5ddd5;
+    }
+
+    .app-container {
+      display: flex;
+      height: 100vh;
+      max-width: 1600px;
+      margin: 0 auto;
+      background-color: #fff;
+    }
+
+    /* Left Sidebar - Contacts List */
+    .sidebar {
+      width: 350px;
+      background-color: #fff;
+      border-right: 1px solid #e0e0e0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      background-color: #075e54;
+      color: white;
+      padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sidebar-header h2 {
+      font-size: 20px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .total-unread-badge {
+      background-color: #25D366;
+      color: white;
+      border-radius: 12px;
+      min-width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 0 8px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    }
+
+    .search-box {
+      padding: 10px 15px;
+      background-color: #f0f0f0;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 20px;
+      background-color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .contacts-list {
+      flex: 1;
+      overflow-y: auto;
+      background-color: #fff;
+    }
+
+    .contact-item {
+      display: flex;
+      align-items: center;
+      padding: 12px 15px;
+      cursor: pointer;
+      border-bottom: 1px solid #f0f0f0;
+      transition: background-color 0.2s;
+    }
+
+    .contact-item:hover {
+      background-color: #f5f5f5;
+    }
+
+    .contact-item.active {
+      background-color: #e9ebeb;
+    }
+
+    .contact-avatar {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+      font-size: 18px;
+      margin-right: 15px;
+      flex-shrink: 0;
+    }
+
+    .contact-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .contact-name {
+      font-size: 16px;
+      font-weight: 500;
+      color: #111;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .contact-preview {
+      font-size: 14px;
+      color: #667781;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .contact-time {
+      font-size: 12px;
+      color: #667781;
+      margin-left: 10px;
+      white-space: nowrap;
+    }
+
+    .contact-badge-container {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .unread-badge {
+      background-color: #25D366;
+      color: white;
+      border-radius: 50%;
+      min-width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 0 6px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    }
+
+    .contact-item.has-unread .contact-name {
+      font-weight: 600;
+    }
+
+    .contact-item.has-unread .contact-preview {
+      color: #111;
+      font-weight: 500;
+    }
+
+    /* Right Side - Chat/Transcript Area */
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background-color: #efeae2;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .chat-header {
+      background-color: #075e54;
+      color: white;
+      padding: 15px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .chat-header-left {
+      display: flex;
+      align-items: center;
+      flex: 1;
+    }
+
+    .chat-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .terminate-call-button {
+      background-color: #dc3545;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 5px;
+      transition: background-color 0.2s;
+    }
+
+    .terminate-call-button:hover {
+      background-color: #c82333;
+    }
+
+    .terminate-call-button.visible {
+      display: flex;
+    }
+
+    .back-button {
+      background: none;
+      border: none;
+      color: white;
+      font-size: 24px;
+      cursor: pointer;
+      padding: 5px 10px;
+      margin-right: 10px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: background-color 0.2s;
+    }
+
+    .back-button:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .back-button.visible {
+      display: flex;
+    }
+
+    .chat-header-info {
+      display: flex;
+      align-items: center;
+    }
+
+    .chat-header-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+      margin-right: 15px;
+    }
+
+    .chat-header-name {
+      font-size: 16px;
+      font-weight: 500;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3Cpattern id='grid' width='100' height='100' patternUnits='userSpaceOnUse'%3E%3Cpath d='M 100 0 L 0 0 0 100' fill='none' stroke='%23e0e0e0' stroke-width='1'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='100' height='100' fill='url(%23grid)'/%3E%3C/svg%3E");
+      background-size: 50px 50px;
+    }
+
+    .chat-input-area {
+      background-color: #f0f0f0;
+      padding: 10px 15px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      border-top: 1px solid #e0e0e0;
+    }
+
+    .chat-input-area.visible {
+      display: flex;
+    }
+
+    .chat-input-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      background-color: white;
+      border-radius: 25px;
+      padding: 8px 15px;
+      gap: 10px;
+    }
+
+    .chat-input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 15px;
+      padding: 5px 0;
+      background: transparent;
+      resize: none;
+      max-height: 100px;
+      overflow-y: auto;
+    }
+
+    .send-button {
+      background-color: #25D366;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.2s;
+      font-size: 20px;
+      padding: 0;
+    }
+
+    .send-button:hover {
+      background-color: #22c55e;
+    }
+
+    .send-button:disabled {
+      background-color: #ccc;
+      cursor: not-allowed;
+    }
+
+    .message {
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .message.user {
+      align-items: flex-start;
+    }
+
+    .message.ai, .message.assistant {
+      align-items: flex-end;
+    }
+
+    .message-bubble {
+      max-width: 65%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      word-wrap: break-word;
+      position: relative;
+    }
+
+    .message.user .message-bubble {
+      background-color: #fff;
+      border-bottom-left-radius: 2px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+
+    .message.ai .message-bubble,
+    .message.assistant .message-bubble {
+      background-color: #dcf8c6;
+      border-bottom-right-radius: 2px;
+    }
+
+    .message-text {
+      font-size: 14px;
+      line-height: 1.4;
+      color: #111;
+    }
+
+    .message-time {
+      font-size: 11px;
+      color: #667781;
+      margin-top: 4px;
+      padding: 0 8px;
+    }
+
+    .message.user .message-time {
+      text-align: left;
+    }
+
+    .message.ai .message-time,
+    .message.assistant .message-time {
+      text-align: right;
+    }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: #667781;
+      text-align: center;
+      padding: 40px;
+    }
+
+    .empty-state-icon {
+      font-size: 64px;
+      margin-bottom: 20px;
+      opacity: 0.5;
+    }
+
+    .empty-state-text {
+      font-size: 18px;
+      margin-bottom: 10px;
+    }
+
+    .empty-state-subtext {
+      font-size: 14px;
+      opacity: 0.7;
+    }
+
+    /* Call Log Item */
+    .call-log-item {
+      padding: 12px 15px;
+      border-bottom: 1px solid #f0f0f0;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    .call-log-item:hover {
+      background-color: #f5f5f5;
+    }
+
+    .call-log-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+
+    .call-log-type {
+      font-size: 14px;
+      font-weight: 500;
+      color: #111;
+    }
+
+    .call-log-time {
+      font-size: 12px;
+      color: #667781;
+    }
+
+    .call-log-duration {
+      font-size: 12px;
+      color: #667781;
+    }
+
+    /* Controls Section (for making calls) */
+    .controls-section {
+      padding: 20px;
+      background-color: #fff;
+      border-top: 1px solid #e0e0e0;
+    }
+
+    .controls-section h3 {
+      margin-bottom: 15px;
+      color: #111;
+      font-size: 16px;
+    }
+
+    .input-group {
+      margin-bottom: 10px;
+    }
+
+    .input-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 14px;
+      color: #667781;
+    }
+
+    .input-group input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 0.2s;
+    }
+
+    .btn-primary {
+      background-color: #25D366;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background-color: #22c55e;
+    }
+
+    .btn-primary:disabled {
+      background-color: #ccc;
+      cursor: not-allowed;
+    }
+
+    /* AI Toggle */
+    .ai-toggle-section {
+      padding: 15px;
+      background-color: #f0f0f0;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    .ai-toggle-container {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ai-toggle-label {
+      font-size: 14px;
+      color: #111;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 50px;
+      height: 26px;
+    }
+
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #ccc;
+      transition: 0.4s;
+      border-radius: 26px;
+    }
+
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.4s;
+      border-radius: 50%;
+    }
+
+    input:checked + .toggle-slider {
+      background-color: #25D366;
+    }
+
+    input:checked + .toggle-slider:before {
+      transform: translateX(24px);
+    }
+
+    /* Scrollbar styling */
+    .contacts-list::-webkit-scrollbar,
+    .chat-messages::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .contacts-list::-webkit-scrollbar-track,
+    .chat-messages::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+
+    .contacts-list::-webkit-scrollbar-thumb,
+    .chat-messages::-webkit-scrollbar-thumb {
+      background: #888;
+      border-radius: 3px;
+    }
+
+    .contacts-list::-webkit-scrollbar-thumb:hover,
+    .chat-messages::-webkit-scrollbar-thumb:hover {
+      background: #555;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Left Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <h2>
+          📞 WhatsApp Voicebot
+          <span class="total-unread-badge" id="total-unread-badge" style="display: none;">0</span>
+        </h2>
+      </div>
+
+      <!-- AI Toggle -->
+      <div class="ai-toggle-section">
+        <div class="ai-toggle-container">
+          <span class="ai-toggle-label">🤖 AI Assistant</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="ai-enabled-toggle">
+            <span class="toggle-slider"></span>
+      </label>
+    </div>
+        <div id="ai-status" style="margin-top: 8px; font-size: 12px; color: #667781;">
+          AI Disabled
+    </div>
+  </div>
+
+      <!-- Search Box -->
+      <div class="search-box">
+        <input type="text" id="search-input" placeholder="Search contacts...">
+    </div>
+
+      <!-- Contacts List -->
+      <div class="contacts-list" id="contacts-list">
+        <!-- Contacts will be loaded here -->
+    </div>
+
+      <!-- Controls Section -->
+      <div class="controls-section">
+        <h3>Make Outbound Call</h3>
+        <div class="input-group">
+          <label for="phone-number">Phone Number:</label>
+          <input type="text" id="phone-number" placeholder="923172547900">
+        </div>
+        <div class="input-group">
+          <label for="caller-name">Name (Optional):</label>
+          <input type="text" id="caller-name" placeholder="John Doe">
+        </div>
+        <button class="btn btn-primary" id="make-call-btn" onclick="makeOutboundCall()" style="width: 100%; margin-bottom: 10px;">
+      📞 Make Call
+    </button>
+        <button class="btn btn-primary" id="send-message-btn" onclick="initiateChat()" style="width: 100%; background-color: #128C7E;">
+      💬 Send Message
+    </button>
+        <div id="outbound-status" style="margin-top: 10px; font-size: 12px; color: #667781;"></div>
+      </div>
+  </div>
+
+    <!-- Right Side - Chat/Transcript Area -->
+    <div class="chat-area">
+      <div class="chat-header" id="chat-header" style="display: none;">
+        <div class="chat-header-left">
+          <button class="back-button" id="back-button" onclick="goBackToChat()" title="Back to chat">
+            ←
+          </button>
+          <div class="chat-header-info">
+            <div class="chat-header-avatar" id="chat-header-avatar">?</div>
+            <div>
+              <div class="chat-header-name" id="chat-header-name">Select a contact</div>
+            </div>
+          </div>
+        </div>
+        <div class="chat-header-right">
+          <button class="terminate-call-button" id="terminate-call-button" onclick="terminateActiveCall()" title="End call">
+            📞 End Call
+          </button>
+        </div>
+      </div>
+
+      <div class="chat-messages" id="chat-messages">
+        <div class="empty-state">
+          <div class="empty-state-icon">💬</div>
+          <div class="empty-state-text">Select a contact to view chat history</div>
+          <div class="empty-state-subtext">Or click on a call log to view transcript</div>
+        </div>
+      </div>
+
+      <!-- Message Input Area (shown when AI is disabled) -->
+      <div class="chat-input-area" id="chat-input-area">
+        <div class="chat-input-container">
+          <textarea 
+            class="chat-input" 
+            id="message-input" 
+            placeholder="Type a message..."
+            rows="1"
+            onkeydown="handleMessageInputKeydown(event)"
+            oninput="autoResizeTextarea(this)"
+          ></textarea>
+          <button class="send-button" id="send-button" onclick="sendMessage()" title="Send message">
+            ➤
+  </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Incoming Call Modal -->
+  <div id="overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.5); z-index: 999;"></div>
+  <div id="modal" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #fff; padding: 30px; border-radius: 20px; text-align: center; z-index: 1000; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);">
+    <div style="margin-bottom: 20px;">
+      <div style="font-size: 20px; font-weight: bold; color: #333;" id="caller-name">📲 Incoming WhatsApp Call</div>
+      <div style="font-size: 14px; color: #777; margin-top: 5px;" id="caller-number"></div>
+    </div>
+    <div style="display: flex; justify-content: space-around; margin-top: 20px;">
+      <button onclick="respond('accept')" style="width: 60px; height: 60px; border: none; border-radius: 50%; background-color: #28a745; color: white; cursor: pointer; font-size: 26px;">✓</button>
+      <button onclick="respond('reject')" style="width: 60px; height: 60px; border: none; border-radius: 50%; background-color: #dc3545; color: white; cursor: pointer; font-size: 26px;">✗</button>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+    let selectedContact = null;
+    let contactsData = [];
+    let aiEnabled = false;
+    let incomingCallId = '';
+    let activeCallId = null; // Track active call ID for termination
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      loadContacts();
+      setupEventListeners();
+      
+      // Request notification permission
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+    });
+
+    // Setup event listeners
+    function setupEventListeners() {
+      // AI Toggle
+      const aiToggle = document.getElementById('ai-enabled-toggle');
+      aiToggle.addEventListener('change', function() {
+        aiEnabled = this.checked;
+        updateAIStatus(aiEnabled);
+        socket.emit("set-ai-enabled", aiEnabled);
+        
+        // Hide terminate button if AI is enabled (AI handles calls automatically)
+        if (aiEnabled) {
+          hideTerminateButton();
+        } else if (activeCallId) {
+          // Show terminate button if AI is disabled and there's an active call
+          showTerminateButton();
+        }
+        
+        // Update message input visibility
+        updateMessageInputVisibility();
+      });
+
+      // Search
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        filterContacts(e.target.value);
+      });
+
+      // Socket events
+    socket.on("ai-state-updated", (enabled) => {
+      aiEnabled = enabled;
+      aiToggle.checked = enabled;
+      updateAIStatus(enabled);
+      });
+
+      socket.on("call-is-coming", ({ callId, callerName, callerNumber }) => {
+        incomingCallId = callId; // Store call ID for potential use
+        activeCallId = callId; // Store as active call
+        // Only show modal if AI is disabled (human needs to accept)
+        // If AI is enabled, it will automatically accept the call
+        if (!aiEnabled) {
+          showIncomingCallModal(callerName, callerNumber);
+        } else {
+          // AI is enabled, call will be auto-accepted
+          // Just refresh contacts to show the new call
+          loadContacts();
+        }
+      });
+
+      socket.on("call-ended", () => {
+        hideIncomingCallModal();
+        activeCallId = null; // Clear active call
+        hideTerminateButton(); // Hide terminate button
+        loadContacts(); // Refresh contacts list
+        
+        // Reset outbound call button
+        const makeCallBtn = document.getElementById('make-call-btn');
+        const statusDiv = document.getElementById('outbound-status');
+        if (makeCallBtn) {
+          makeCallBtn.disabled = false;
+          makeCallBtn.textContent = '📞 Make Call';
+        }
+        if (statusDiv) {
+          statusDiv.textContent = '';
+        }
+        
+        // Cleanup WebRTC
+        if (pc) {
+          pc.close();
+          pc = null;
+        }
+        if (localStream) {
+          localStream.getTracks().forEach(track => track.stop());
+          localStream = null;
+        }
+        document.querySelectorAll("audio").forEach(audio => audio.remove());
+        
+        // Refresh chat if viewing a contact's chat
+        if (selectedContact && selectedContact.viewMode === 'chat') {
+          loadChatHistory(selectedContact.phoneNumber);
+        }
+      });
+
+      // Handle outbound call for human (AI disabled)
+      socket.on("outbound-call-for-human", ({ callId, callerName, callerNumber }) => {
+        console.log("Outbound call connected for human handling");
+        activeCallId = callId; // Store as active call
+        
+        // Update outbound call status
+        const statusDiv = document.getElementById('outbound-status');
+        if (statusDiv) {
+          statusDiv.textContent = `✅ Call connected to ${callerName || callerNumber}`;
+        }
+        
+        // Show terminate button
+        showTerminateButton();
+        // Automatically start WebRTC bridge
+        startWebRTC();
+      });
+      
+      // Handle outbound call connected (for AI enabled)
+      socket.on("outbound-call-connected", ({ callId, callerName, callerNumber }) => {
+        console.log("Outbound call connected");
+        
+        // Update outbound call status
+        const statusDiv = document.getElementById('outbound-status');
+        if (statusDiv) {
+          statusDiv.textContent = `✅ Call connected to ${callerName || callerNumber}`;
+        }
+      });
+
+      socket.on("ai-transcript", (data) => {
+        if (selectedContact && selectedContact.viewMode === 'call') {
+          addMessageToChat('ai', data.text);
+        }
+      });
+
+      socket.on("user-transcript", (data) => {
+        if (selectedContact && selectedContact.viewMode === 'call') {
+          addMessageToChat('user', data.text);
+        }
+      });
+
+      // Handle new messages (text, voice, or calls)
+      socket.on("new-message", (data) => {
+        // Update unread count for the contact
+        const contact = contactsData.find(c => c.phoneNumber === data.phoneNumber);
+        if (contact) {
+          // Only increment unread count if not currently viewing this contact's chat
+          if (!selectedContact || 
+              selectedContact.phoneNumber !== data.phoneNumber || 
+              selectedContact.viewMode !== 'chat') {
+            contact.unreadCount = (contact.unreadCount || 0) + 1;
+          }
+        } else {
+          // Create new contact if it doesn't exist
+          const newContact = {
+            name: data.phoneNumber,
+            phoneNumber: data.phoneNumber,
+            lastMessageTime: data.message.timestamp,
+            lastCallTime: null,
+            unreadCount: 1
+          };
+          contactsData.push(newContact);
+        }
+        
+        // Refresh contacts list to show updated unread counts
+        renderContacts(contactsData);
+        
+        // If viewing this contact's chat, add the message
+        if (selectedContact && 
+            selectedContact.viewMode === 'chat' && 
+            selectedContact.phoneNumber === data.phoneNumber) {
+          
+          if (data.message.type === 'call_start' || data.message.type === 'call_end') {
+            addCallEntryToChat(data.message);
+          } else if (data.message.type === 'voice') {
+            addMessageToChat('user', data.message.content, data.message.timestamp, 'voice');
+          } else {
+            const role = data.message.role === 'user' ? 'user' : 'assistant';
+            addMessageToChat(role, data.message.content, data.message.timestamp);
+          }
+        } else {
+          // Show browser notification if not viewing the chat
+          if (data.message.role === 'user' && 'Notification' in window && Notification.permission === 'granted') {
+            const contactName = contact ? contact.name : data.phoneNumber;
+            const messagePreview = data.message.content.length > 50 
+              ? data.message.content.substring(0, 50) + '...' 
+              : data.message.content;
+            new Notification(`New message from ${contactName}`, {
+              body: messagePreview,
+              icon: '/favicon.ico',
+              tag: data.phoneNumber
+            });
+          }
+        }
+      });
+    }
+
+    function updateAIStatus(enabled) {
+      const statusEl = document.getElementById('ai-status');
+      statusEl.textContent = enabled ? '✅ AI Enabled' : '❌ AI Disabled';
+      statusEl.style.color = enabled ? '#25D366' : '#dc3545';
+    }
+
+    // Load contacts from API
+    async function loadContacts() {
+      try {
+        const response = await fetch('/api/contacts');
+        const data = await response.json();
+        
+        if (data.success) {
+          contactsData = data.contacts;
+          renderContacts(contactsData);
+        }
+      } catch (error) {
+        console.error('Error loading contacts:', error);
+      }
+    }
+
+    // Render contacts list
+    function renderContacts(contacts) {
+      const listEl = document.getElementById('contacts-list');
+      
+      if (contacts.length === 0) {
+        listEl.innerHTML = '<div style="padding: 20px; text-align: center; color: #667781;">No contacts yet</div>';
+        updateTotalUnreadBadge(0);
+        return;
+      }
+
+      listEl.innerHTML = '';
+      
+      // Calculate total unread count
+      let totalUnread = 0;
+      contacts.forEach(contact => {
+        totalUnread += contact.unreadCount || 0;
+        // Only show contact items, no call logs in sidebar
+        const contactItem = createContactItem(contact);
+        listEl.appendChild(contactItem);
+      });
+      
+      // Update total unread badge
+      updateTotalUnreadBadge(totalUnread);
+    }
+
+    // Update total unread badge in header
+    function updateTotalUnreadBadge(count) {
+      const badge = document.getElementById('total-unread-badge');
+      if (badge) {
+        if (count > 0) {
+          badge.textContent = count > 99 ? '99+' : count;
+          badge.style.display = 'flex';
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+    }
+
+    // Create contact item
+    function createContactItem(contact) {
+      const item = document.createElement('div');
+      item.className = 'contact-item';
+      
+      // Add has-unread class if there are unread messages
+      if (contact.unreadCount > 0) {
+        item.classList.add('has-unread');
+      }
+      
+      item.onclick = (e) => {
+        selectContact(contact, 'chat', null, e.currentTarget);
+        // Clear unread count when viewing chat
+        if (contact.unreadCount > 0) {
+          contact.unreadCount = 0;
+          updateContactUnreadCount(contact.phoneNumber, 0);
+          renderContacts(contactsData);
+        }
+      };
+
+      const avatar = document.createElement('div');
+      avatar.className = 'contact-avatar';
+      avatar.textContent = contact.name.charAt(0).toUpperCase();
+
+      const info = document.createElement('div');
+      info.className = 'contact-info';
+
+      const name = document.createElement('div');
+      name.className = 'contact-name';
+      name.textContent = contact.name;
+
+      const preview = document.createElement('div');
+      preview.className = 'contact-preview';
+      preview.textContent = contact.phoneNumber;
+
+      const badgeContainer = document.createElement('div');
+      badgeContainer.className = 'contact-badge-container';
+
+      const time = document.createElement('div');
+      time.className = 'contact-time';
+      const lastTime = contact.lastMessageTime || contact.lastCallTime;
+      if (lastTime) {
+        time.textContent = formatTime(lastTime);
+      }
+
+      // Add unread badge if there are unread messages
+      if (contact.unreadCount > 0) {
+        const unreadBadge = document.createElement('div');
+        unreadBadge.className = 'unread-badge';
+        unreadBadge.textContent = contact.unreadCount > 99 ? '99+' : contact.unreadCount;
+        badgeContainer.appendChild(unreadBadge);
+      } else {
+        badgeContainer.appendChild(time);
+      }
+
+      info.appendChild(name);
+      info.appendChild(preview);
+      item.appendChild(avatar);
+      item.appendChild(info);
+      item.appendChild(badgeContainer);
+
+      return item;
+    }
+
+
+    // Update contact unread count on server
+    async function updateContactUnreadCount(phoneNumber, count) {
+      // Update local data
+      const contact = contactsData.find(c => c.phoneNumber === phoneNumber);
+      if (contact) {
+        contact.unreadCount = count;
+      }
+      // Note: Server will update unreadCount when messages are read
+      // This is just for local UI updates
+    }
+
+    // Select contact and load chat/call transcript
+    async function selectContact(contact, viewMode, call = null, targetElement = null) {
+      selectedContact = { ...contact, viewMode, call };
+
+      // Clear unread count when selecting contact for chat
+      if (viewMode === 'chat' && contact.unreadCount > 0) {
+        contact.unreadCount = 0;
+        // Update the contact in contactsData
+        const contactIndex = contactsData.findIndex(c => c.phoneNumber === contact.phoneNumber);
+        if (contactIndex !== -1) {
+          contactsData[contactIndex].unreadCount = 0;
+        }
+        
+        // Notify server to clear unread count
+        try {
+          await fetch(`/api/chat/${contact.phoneNumber}/read`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+          });
+        } catch (error) {
+          console.error('Error marking messages as read:', error);
+        }
+      }
+
+      // Update active state
+      document.querySelectorAll('.contact-item').forEach(item => {
+        item.classList.remove('active');
+      });
+      if (targetElement) {
+        targetElement.classList.add('active');
+      } else {
+        // Find and highlight the contact item
+        const contactItems = document.querySelectorAll('.contact-item');
+        contactItems.forEach(item => {
+          const preview = item.querySelector('.contact-preview');
+          if (preview && preview.textContent === contact.phoneNumber) {
+            item.classList.add('active');
+          }
+        });
+      }
+
+      // Update chat header
+      const header = document.getElementById('chat-header');
+      const avatar = document.getElementById('chat-header-avatar');
+      const name = document.getElementById('chat-header-name');
+      const backButton = document.getElementById('back-button');
+
+      header.style.display = 'flex';
+      avatar.textContent = contact.name.charAt(0).toUpperCase();
+      name.textContent = viewMode === 'call' ? `📞 Call Transcript - ${contact.name}` : contact.name;
+      
+      // Show back button only when viewing call transcript
+      if (viewMode === 'call') {
+        backButton.classList.add('visible');
+      } else {
+        backButton.classList.remove('visible');
+      }
+
+      // Show/hide message input based on AI status and view mode
+      updateMessageInputVisibility();
+
+      // Load and display content
+      const messagesEl = document.getElementById('chat-messages');
+      messagesEl.innerHTML = '';
+
+      if (viewMode === 'call' && call) {
+        await loadCallTranscript(call, contact.phoneNumber);
+      } else {
+        await loadChatHistory(contact.phoneNumber);
+      }
+    }
+
+    // Update message input visibility
+    function updateMessageInputVisibility() {
+      const inputArea = document.getElementById('chat-input-area');
+      if (inputArea) {
+        // Show input only when: AI is disabled, contact is selected, and not viewing transcript
+        if (!aiEnabled && selectedContact && selectedContact.viewMode === 'chat') {
+          inputArea.classList.add('visible');
+        } else {
+          inputArea.classList.remove('visible');
+        }
+      }
+    }
+
+    // Go back to chat history from call transcript
+    function goBackToChat() {
+      if (selectedContact && selectedContact.phoneNumber) {
+        // Switch to chat view mode
+        selectedContact.viewMode = 'chat';
+        selectedContact.call = null;
+        
+        // Update header
+        const name = document.getElementById('chat-header-name');
+        const backButton = document.getElementById('back-button');
+        name.textContent = selectedContact.name;
+        backButton.classList.remove('visible');
+        
+        // Update message input visibility
+        updateMessageInputVisibility();
+        
+        // Load chat history
+        const messagesEl = document.getElementById('chat-messages');
+        messagesEl.innerHTML = '';
+        loadChatHistory(selectedContact.phoneNumber);
+      }
+    }
+
+    // Auto-resize textarea
+    function autoResizeTextarea(textarea) {
+      textarea.style.height = 'auto';
+      textarea.style.height = Math.min(textarea.scrollHeight, 100) + 'px';
+    }
+
+    // Handle Enter key in message input
+    function handleMessageInputKeydown(event) {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+      }
+    }
+
+    // Send message to WhatsApp
+    async function sendMessage() {
+      const input = document.getElementById('message-input');
+      const sendButton = document.getElementById('send-button');
+      const message = input.value.trim();
+
+      if (!message || !selectedContact) {
+        return;
+      }
+
+      // Validate phone number before sending
+      const phoneNumber = selectedContact.phoneNumber;
+      if (!phoneNumber || phoneNumber === 'Unknown' || phoneNumber.toLowerCase().includes('unknown')) {
+        alert('Cannot send message: This contact does not have a valid phone number. Please wait for them to send a message or make a call first.');
+        return;
+      }
+
+      // Check if phone number has digits
+      const cleanNumber = phoneNumber.replace(/[^0-9]/g, '');
+      if (cleanNumber.length < 10) {
+        alert('Cannot send message: Invalid phone number format. Please wait for the contact to send a message or make a call first.');
+        return;
+      }
+
+      // Disable input while sending
+      input.disabled = true;
+      sendButton.disabled = true;
+
+      try {
+        const response = await fetch('/api/message/send', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            to: phoneNumber,
+            message: message
+          })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          // Clear input
+          input.value = '';
+          input.style.height = 'auto';
+          
+          // Add message to chat immediately (optimistic update)
+          // Messages sent from web are from assistant/bot perspective
+          const timestamp = new Date().toISOString();
+          addMessageToChat('assistant', message, timestamp);
+          
+          // Refresh chat history to get any server-side updates
+      setTimeout(() => {
+            if (selectedContact && selectedContact.phoneNumber) {
+              loadChatHistory(selectedContact.phoneNumber);
+            }
+          }, 500);
+        } else {
+          alert('Failed to send message: ' + (result.error || 'Unknown error'));
+        }
+      } catch (error) {
+        console.error('Error sending message:', error);
+        alert('Error sending message. Please try again.');
+      } finally {
+        // Re-enable input
+        input.disabled = false;
+        sendButton.disabled = false;
+        input.focus();
+      }
+    }
+
+    // Load chat history
+    async function loadChatHistory(phoneNumber) {
+      try {
+        // Load messages
+        const response = await fetch(`/api/chat/${phoneNumber}`);
+        const data = await response.json();
+
+        // Load call logs for this contact
+        const callsResponse = await fetch(`/api/calls/${phoneNumber}`);
+        const callsData = await callsResponse.json();
+        const calls = callsData.success ? callsData.calls : [];
+
+        if (data.success && data.messages.length > 0) {
+          // Combine messages and calls, sort by timestamp
+          const allItems = [...data.messages];
+          
+          // Add call logs as special entries
+          calls.forEach(call => {
+            allItems.push({
+              type: 'call_log',
+              callId: call.callId,
+              direction: call.direction,
+              startTime: call.startTime,
+              endTime: call.endTime,
+              duration: call.duration,
+              timestamp: call.startTime
+            });
+          });
+
+          // Sort by timestamp
+          allItems.sort((a, b) => {
+            const timeA = a.timestamp || a.startTime || '';
+            const timeB = b.timestamp || b.startTime || '';
+            return timeA.localeCompare(timeB);
+          });
+
+          allItems.forEach(item => {
+            // Handle different message types
+            if (item.type === 'call_log') {
+              addCallLogToChat(item, phoneNumber);
+            } else if (item.type === 'call_start' || item.type === 'call_end') {
+              addCallEntryToChat(item);
+            } else if (item.type === 'voice') {
+              addMessageToChat('user', item.content, item.timestamp, 'voice');
+            } else {
+              const role = item.role === 'user' ? 'user' : 'assistant';
+              addMessageToChat(role, item.content, item.timestamp);
+            }
+          });
+        } else if (calls.length > 0) {
+          // Only calls, no messages
+          calls.forEach(call => {
+            addCallLogToChat({
+              type: 'call_log',
+              callId: call.callId,
+              direction: call.direction,
+              startTime: call.startTime,
+              endTime: call.endTime,
+              duration: call.duration,
+              timestamp: call.startTime
+            }, phoneNumber);
+          });
+        } else {
+          showEmptyState('No messages yet');
+        }
+      } catch (error) {
+        console.error('Error loading chat history:', error);
+        showEmptyState('Error loading chat history');
+      }
+    }
+
+    // Load call transcript
+    async function loadCallTranscript(call, phoneNumber) {
+      try {
+        // Update header to show we're viewing transcript
+        const name = document.getElementById('chat-header-name');
+        const backButton = document.getElementById('back-button');
+        if (selectedContact) {
+          name.textContent = `📞 Call Transcript - ${selectedContact.name}`;
+          backButton.classList.add('visible');
+        }
+
+        const response = await fetch(`/api/call/${call.callId}/transcript`);
+        const data = await response.json();
+
+        const messagesEl = document.getElementById('chat-messages');
+        messagesEl.innerHTML = '';
+
+        if (data.success && data.call) {
+          // Show call info at top
+          const callInfo = document.createElement('div');
+          callInfo.style.cssText = `
+            padding: 15px;
+            background-color: #e5ddd5;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            text-align: center;
+          `;
+          
+          const direction = data.call.direction === 'outbound' ? 'Outgoing' : 'Incoming';
+          const duration = data.call.duration 
+            ? `${Math.floor(data.call.duration / 60)}:${(data.call.duration % 60).toString().padStart(2, '0')}`
+            : 'Unknown';
+          
+          callInfo.innerHTML = `
+            <div style="font-weight: 500; margin-bottom: 5px;">📞 ${direction} Call</div>
+            <div style="font-size: 12px; color: #667781;">
+              ${formatTime(data.call.startTime)} • Duration: ${duration}
+            </div>
+          `;
+          messagesEl.appendChild(callInfo);
+
+          if (data.call.transcripts && data.call.transcripts.length > 0) {
+            data.call.transcripts.forEach(transcript => {
+              addMessageToChat(transcript.speaker, transcript.text, transcript.timestamp);
+            });
+          } else {
+            showEmptyState('No transcript available for this call');
+          }
+        } else {
+          showEmptyState('Call not found');
+        }
+      } catch (error) {
+        console.error('Error loading call transcript:', error);
+        showEmptyState('Error loading call transcript');
+      }
+    }
+
+    // Add message to chat
+    function addMessageToChat(speaker, text, timestamp = null, messageType = 'text') {
+      const messagesEl = document.getElementById('chat-messages');
+      
+      // Remove empty state if exists
+      const emptyState = messagesEl.querySelector('.empty-state');
+      if (emptyState) {
+        emptyState.remove();
+      }
+
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `message ${speaker}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = 'message-bubble';
+      if (messageType === 'voice') {
+        bubble.style.borderLeft = '3px solid #25D366';
+      }
+
+      const textEl = document.createElement('div');
+      textEl.className = 'message-text';
+      
+      // Add icon for voice messages
+      if (messageType === 'voice') {
+        const voiceIcon = document.createElement('span');
+        voiceIcon.textContent = '🎤 ';
+        voiceIcon.style.marginRight = '5px';
+        textEl.appendChild(voiceIcon);
+      }
+      
+      const textNode = document.createTextNode(text);
+      textEl.appendChild(textNode);
+
+      const timeEl = document.createElement('div');
+      timeEl.className = 'message-time';
+      timeEl.textContent = timestamp ? formatTime(timestamp) : 'Just now';
+
+      bubble.appendChild(textEl);
+      messageDiv.appendChild(bubble);
+      messageDiv.appendChild(timeEl);
+      messagesEl.appendChild(messageDiv);
+
+      // Scroll to bottom
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    // Add call entry to chat (centered, different style)
+    function addCallEntryToChat(msg) {
+      const messagesEl = document.getElementById('chat-messages');
+      
+      // Remove empty state if exists
+      const emptyState = messagesEl.querySelector('.empty-state');
+      if (emptyState) {
+        emptyState.remove();
+      }
+
+      const callDiv = document.createElement('div');
+      callDiv.className = 'message call-entry';
+      callDiv.style.display = 'flex';
+      callDiv.style.justifyContent = 'center';
+      callDiv.style.margin = '10px 0';
+
+      const callBubble = document.createElement('div');
+      callBubble.style.cssText = `
+        background-color: #e5ddd5;
+        padding: 8px 16px;
+        border-radius: 12px;
+        font-size: 13px;
+        color: #667781;
+        text-align: center;
+        max-width: 80%;
+      `;
+      callBubble.textContent = msg.content;
+
+      callDiv.appendChild(callBubble);
+      messagesEl.appendChild(callDiv);
+
+      // Scroll to bottom
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    // Add call log to chat (like WhatsApp - green bubble on right for outgoing, grey on left for incoming)
+    function addCallLogToChat(call, phoneNumber) {
+      const messagesEl = document.getElementById('chat-messages');
+      
+      // Remove empty state if exists
+      const emptyState = messagesEl.querySelector('.empty-state');
+      if (emptyState) {
+        emptyState.remove();
+      }
+
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `message ${call.direction === 'outbound' ? 'user' : 'ai'}`;
+      messageDiv.style.cursor = 'pointer';
+      messageDiv.onclick = () => loadCallTranscript({ callId: call.callId }, phoneNumber);
+
+      const bubble = document.createElement('div');
+      bubble.className = 'message-bubble';
+      bubble.style.cssText += `
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+      `;
+
+      // Phone icon with arrow for direction
+      const phoneIcon = document.createElement('span');
+      if (call.direction === 'outbound') {
+        phoneIcon.innerHTML = '📞↗️';
+      } else {
+        phoneIcon.innerHTML = '📞↙️';
+      }
+      phoneIcon.style.fontSize = '16px';
+
+      // Call info
+      const callInfo = document.createElement('div');
+      callInfo.style.display = 'flex';
+      callInfo.style.flexDirection = 'column';
+      callInfo.style.gap = '2px';
+
+      const callType = document.createElement('div');
+      callType.style.fontSize = '14px';
+      callType.style.fontWeight = '500';
+      callType.textContent = 'Voice call';
+
+      const callStatus = document.createElement('div');
+      callStatus.style.fontSize = '12px';
+      callStatus.style.opacity = '0.8';
+      
+      if (call.duration) {
+        const mins = Math.floor(call.duration / 60);
+        const secs = call.duration % 60;
+        callStatus.textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+      } else if (call.endTime) {
+        callStatus.textContent = 'No answer';
+      } else {
+        callStatus.textContent = 'Calling...';
+      }
+
+      callInfo.appendChild(callType);
+      callInfo.appendChild(callStatus);
+
+      bubble.appendChild(phoneIcon);
+      bubble.appendChild(callInfo);
+
+      const timeEl = document.createElement('div');
+      timeEl.className = 'message-time';
+      timeEl.textContent = formatTime(call.startTime);
+
+      messageDiv.appendChild(bubble);
+      messageDiv.appendChild(timeEl);
+      messagesEl.appendChild(messageDiv);
+
+      // Scroll to bottom
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    // Show empty state
+    function showEmptyState(text) {
+      const messagesEl = document.getElementById('chat-messages');
+      messagesEl.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">💬</div>
+          <div class="empty-state-text">${text}</div>
+        </div>
+      `;
+    }
+
+    // Filter contacts
+    function filterContacts(query) {
+      const filtered = contactsData.filter(contact => 
+        contact.name.toLowerCase().includes(query.toLowerCase()) ||
+        contact.phoneNumber.includes(query)
+      );
+      renderContacts(filtered);
+    }
+
+    // Format time
+    function formatTime(isoString) {
+      if (!isoString) return '';
+      const date = new Date(isoString);
+      const now = new Date();
+      const diff = now - date;
+      const minutes = Math.floor(diff / 60000);
+      const hours = Math.floor(diff / 3600000);
+      const days = Math.floor(diff / 86400000);
+
+      if (minutes < 1) return 'Just now';
+      if (minutes < 60) return `${minutes}m ago`;
+      if (hours < 24) return `${hours}h ago`;
+      if (days < 7) return `${days}d ago`;
+      return date.toLocaleDateString();
+    }
+
+    // Make outbound call
+    async function makeOutboundCall() {
+      const phoneNumber = document.getElementById('phone-number').value.trim();
+      const callerName = document.getElementById('caller-name').value.trim() || undefined;
+      
+      if (!phoneNumber) {
+        document.getElementById('outbound-status').textContent = '❌ Please enter a phone number';
+        return;
+      }
+      
+      const cleanNumber = phoneNumber.replace(/[^0-9]/g, '');
+      if (cleanNumber.length < 10) {
+        document.getElementById('outbound-status').textContent = '❌ Invalid phone number';
+        return;
+      }
+      
+      const makeCallBtn = document.getElementById('make-call-btn');
+      const statusDiv = document.getElementById('outbound-status');
+      
+      makeCallBtn.disabled = true;
+      makeCallBtn.textContent = '⏳ Calling...';
+      statusDiv.textContent = `📞 Calling ${cleanNumber}...`;
+      
+      try {
+        const response = await fetch('/api/call/make', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: cleanNumber, callerName })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+          statusDiv.textContent = `✅ Call initiated! Waiting for answer...`;
+          setTimeout(() => loadContacts(), 2000); // Refresh contacts after call
+        } else {
+          statusDiv.textContent = `❌ Error: ${result.error || 'Failed to initiate call'}`;
+          makeCallBtn.disabled = false;
+          makeCallBtn.textContent = '📞 Make Call';
+        }
+      } catch (error) {
+        console.error('Error making call:', error);
+        statusDiv.textContent = `❌ Error: ${error.message}`;
+        makeCallBtn.disabled = false;
+        makeCallBtn.textContent = '📞 Make Call';
+      }
+    }
+
+    // Initiate chat with a phone number
+    async function initiateChat() {
+      const phoneNumber = document.getElementById('phone-number').value.trim();
+      const callerName = document.getElementById('caller-name').value.trim() || 'Unknown';
+      
+      if (!phoneNumber) {
+        document.getElementById('outbound-status').textContent = '❌ Please enter a phone number';
+        return;
+      }
+      
+      const cleanNumber = phoneNumber.replace(/[^0-9]/g, '');
+      if (cleanNumber.length < 10) {
+        document.getElementById('outbound-status').textContent = '❌ Invalid phone number';
+        return;
+      }
+      
+      const statusDiv = document.getElementById('outbound-status');
+      statusDiv.textContent = `💬 Opening chat with ${cleanNumber}...`;
+      
+      // Check if contact already exists
+      let contact = contactsData.find(c => c.phoneNumber === cleanNumber);
+      
+      if (!contact) {
+        // Create a new contact entry
+        contact = {
+          name: callerName || cleanNumber,
+          phoneNumber: cleanNumber,
+          lastMessageTime: null,
+          lastCallTime: null,
+          unreadCount: 0
+        };
+        
+        // Add to contacts list temporarily (will be saved when first message is sent/received)
+        contactsData.push(contact);
+      }
+      
+      // Refresh contacts list first to ensure the contact is in the DOM
+      renderContacts(contactsData);
+      
+      // Find the contact item element and select it
+      setTimeout(() => {
+        const contactItems = document.querySelectorAll('.contact-item');
+        let targetElement = null;
+        
+        contactItems.forEach(item => {
+          const preview = item.querySelector('.contact-preview');
+          if (preview && preview.textContent === cleanNumber) {
+            targetElement = item;
+          }
+        });
+        
+        // Select the contact and open chat
+        selectContact(contact, 'chat', null, targetElement);
+        
+        // Clear status after a moment
+        setTimeout(() => {
+          statusDiv.textContent = '';
+        }, 1000);
+        
+        // Focus on message input if AI is disabled
+        if (!aiEnabled) {
+          setTimeout(() => {
+            const messageInput = document.getElementById('message-input');
+            if (messageInput) {
+              messageInput.focus();
+            }
+          }, 300);
+        }
+      }, 100);
+    }
+
+    // Incoming call handlers
+    function showIncomingCallModal(callerName, callerNumber) {
+      document.getElementById('caller-name').textContent = `📲 Incoming WhatsApp Call`;
+      document.getElementById('caller-number').textContent = `${callerName} (${callerNumber})`;
+      document.getElementById('overlay').style.display = 'block';
+      document.getElementById('modal').style.display = 'block';
+    }
+
+    function hideIncomingCallModal() {
+      document.getElementById('overlay').style.display = 'none';
+      document.getElementById('modal').style.display = 'none';
+    }
+
+    function respond(choice) {
+      hideIncomingCallModal();
+      if (choice === 'accept') {
+        // Store active call ID
+        activeCallId = incomingCallId;
+        
+        // Show chat header if not already visible
+        const header = document.getElementById('chat-header');
+        if (header) {
+          header.style.display = 'flex';
+        }
+        
+        // Show terminate button
+        showTerminateButton();
+        
+        // Start WebRTC connection for human-handled calls
+        startWebRTC();
+        setTimeout(() => loadContacts(), 2000);
+      } else {
+        socket.emit('reject-call', incomingCallId);
+        activeCallId = null;
+      }
+    }
+
+    // Show terminate call button
+    function showTerminateButton() {
+      const terminateButton = document.getElementById('terminate-call-button');
+      if (terminateButton && !aiEnabled) {
+        terminateButton.classList.add('visible');
+      }
+    }
+
+    // Hide terminate call button
+    function hideTerminateButton() {
+      const terminateButton = document.getElementById('terminate-call-button');
+      if (terminateButton) {
+        terminateButton.classList.remove('visible');
+      }
+    }
+
+    // Terminate active call
+    function terminateActiveCall() {
+      if (activeCallId) {
+        console.log('Terminating call:', activeCallId);
+        socket.emit('terminate-call', activeCallId);
+        activeCallId = null;
+        hideTerminateButton();
+      }
+    }
+
+    // WebRTC setup for browser-to-WhatsApp audio bridge (when AI is disabled)
+    let pc = null;
+    let localStream = null;
+
+    async function startWebRTC() {
+      try {
+        pc = new RTCPeerConnection({
+          iceServers: [{ urls: "stun:stun.relay.metered.ca:80" }],
+        });
+
+        // Handle incoming audio from WhatsApp
+        pc.ontrack = (e) => {
+          console.log("📞 Audio track received from server/WhatsApp");
+          const audio = new Audio();
+          audio.srcObject = e.streams[0];
+          audio.autoplay = true;
+          audio.volume = 1.0;
+          document.body.appendChild(audio);
+          console.log("✅ Audio playback started");
+        };
+
+        // Send ICE candidates to the backend
+        pc.onicecandidate = (event) => {
+          if (event.candidate) {
+            socket.emit("browser-candidate", event.candidate);
+          }
+        };
+
+        // Get user's microphone
+        localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        console.log("🎤 Microphone access granted");
+        
+        // Add microphone track to peer connection
+        localStream.getTracks().forEach(track => {
+          pc.addTrack(track, localStream);
+          console.log("✅ Added microphone track to peer connection");
+        });
+
+        // Create and send offer
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        socket.emit("browser-offer", offer.sdp);
+        console.log("✅ WebRTC offer sent to server");
+      } catch (error) {
+        console.error("❌ Error setting up WebRTC:", error);
+        alert("Failed to set up audio. Please check microphone permissions.");
+      }
+    }
+
+    // Handle WebRTC answer from server
+    socket.on("browser-answer", async (sdp) => {
+      if (pc) {
+        try {
+          await pc.setRemoteDescription(new RTCSessionDescription({ type: "answer", sdp }));
+          console.log("✅ WebRTC answer received and set");
+        } catch (error) {
+          console.error("❌ Error setting remote description:", error);
+        }
+      }
+    });
+
+    // Handle ICE candidates from server
+    socket.on("browser-candidate", async (candidate) => {
+      if (pc) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch (error) {
+          console.error("❌ Error adding ICE candidate:", error);
+        }
+      }
+    });
+
+  </script>
+</body>
+</html>
